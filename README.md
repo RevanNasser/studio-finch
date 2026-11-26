@@ -1,6 +1,6 @@
 # Hermes YouTube Agent
 
-Small, self-hosted, read-only bridge for YouTube Analytics and AdSense. It is designed to run on Coolify and later be connected to Hermes as an MCP/HTTP tool service.
+Small, self-hosted, read-only bridge for YouTube Analytics and AdSense. It runs on Coolify and exposes a protected MCP/HTTP service for Hermes.
 
 ## Safety defaults
 
@@ -21,4 +21,13 @@ Set `PUBLIC_BASE_URL` to `https://youtube-agent.apps.rifan.xyz` after Coolify as
 - `GET /oauth/google/callback` — OAuth callback (register this exact URL in Google Cloud)
 - `GET /api/youtube/summary` — protected by `Authorization: Bearer <APP_ADMIN_TOKEN>`
 - `GET /api/adsense/accounts` — protected by the same token
+- `POST /mcp` — Streamable HTTP MCP endpoint; authenticate using the same bearer token and the `youtube.read` scope.
+
+## Hermes setup
+
+Add a server with transport **HTTP/SSE**, URL `https://<your-domain>/mcp`, and bearer-token authentication using the value of `APP_ADMIN_TOKEN`. The MCP tools are read-only:
+
+- `get_channel_summary`
+- `get_channel_analytics`
+- `get_adsense_accounts`
 
