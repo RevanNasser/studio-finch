@@ -33,6 +33,25 @@ class AppTokenVerifier(TokenVerifier):
         )
 
 
+class ApiKeyCompatibilityMiddleware:
+    """Accept API-key headers from MCP clients that do not send Bearer auth."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            headers = dict(scope["headers"])
+            authorization = headers.get(b"authorization")
+            api_key = headers.get(b"x-api-key") or headers.get(b"api-key")
+            if api_key and not authorization:
+                scope = {
+                    **scope,
+                    "headers": [*scope["headers"], (b"authorization", b"Bearer " + api_key)],
+                }
+        await self.app(scope, receive, send)
+
+
 mcp = FastMCP(
     "Hermes YouTube Agent",
     instructions=(
@@ -43,12 +62,12 @@ mcp = FastMCP(
     stateless_http=True,
     json_response=True,
 )
-mcp_app = mcp.http_app(path="/", transport="streamable-http")
+mcp_http_app = mcp.http_app(path="/", transport="streamable-http")
 app = FastAPI(
     title="Hermes YouTube Agent",
     docs_url=None,
     redoc_url=None,
-    lifespan=mcp_app.lifespan,
+    lifespan=mcp_http_app.lifespan,
 )
 
 def init_db():
@@ -143,4 +162,4 @@ def get_adsense_accounts() -> dict:
     return service.accounts().list().execute()
 
 
-app.mount("/mcp", mcp_app)
+app.mount("/mcp", ApiKeyCompatibilityMiddleware(mcp_http_app))
