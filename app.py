@@ -1,5 +1,6 @@
 import json, os, secrets, sqlite3
 from contextlib import closing
+from urllib.parse import parse_qs
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from cryptography.fernet import Fernet
@@ -18,12 +19,15 @@ DB = os.getenv("TOKEN_DB_PATH", "/data/tokens.db")
 BASE = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 FERNET = Fernet(os.environ["TOKEN_ENCRYPTION_KEY"].encode())
 ADMIN = os.environ["APP_ADMIN_TOKEN"]
+MCP_QUERY_TOKEN = os.getenv("MCP_QUERY_TOKEN")
 CLIENT = {"web": {"client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"], "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token", "redirect_uris": [f"{BASE}/oauth/google/callback"]}}
 class AppTokenVerifier(TokenVerifier):
     """Authenticate Hermes with the same private bearer token as the REST API."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        if not secrets.compare_digest(token, ADMIN):
+        valid_admin_token = secrets.compare_digest(token, ADMIN)
+        valid_mcp_token = MCP_QUERY_TOKEN is not None and secrets.compare_digest(token, MCP_QUERY_TOKEN)
+        if not (valid_admin_token or valid_mcp_token):
             return None
         return AccessToken(
             token=token,
@@ -44,10 +48,12 @@ class ApiKeyCompatibilityMiddleware:
             headers = dict(scope["headers"])
             authorization = headers.get(b"authorization")
             api_key = headers.get(b"x-api-key") or headers.get(b"api-key")
-            if api_key and not authorization:
+            query_token = parse_qs(scope.get("query_string", b"").decode()).get("access_token", [None])[0]
+            credential = api_key or (query_token.encode() if query_token else None)
+            if credential and not authorization:
                 scope = {
                     **scope,
-                    "headers": [*scope["headers"], (b"authorization", b"Bearer " + api_key)],
+                    "headers": [*scope["headers"], (b"authorization", b"Bearer " + credential)],
                 }
         await self.app(scope, receive, send)
 
