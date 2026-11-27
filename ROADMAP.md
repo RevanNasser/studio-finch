@@ -8,9 +8,9 @@ Studio Finch will remain a read-only creator-intelligence project. We want to ma
 - [x] Encrypted OAuth-token storage.
 - [x] Docker deployment shape for Coolify and similar platforms.
 - [x] Clear safety and privacy documentation.
-- [ ] Automated tests for authentication, OAuth-state validation, and MCP authorization.
-- [ ] A dedicated MCP token separate from administrative REST access.
-- [ ] A guided first-run setup screen.
+- [x] Automated tests for authentication, OAuth-state validation, and MCP authorization.
+- [x] A dedicated MCP token separate from administrative REST access.
+- [x] A guided first-run setup screen.
 
 ## v0.2 — better creator insights
 

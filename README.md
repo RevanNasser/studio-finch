@@ -94,6 +94,8 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
+Use a different generated value for `APP_ADMIN_TOKEN` and `MCP_TOKEN`.
+
 ### 3. Run with Docker
 
 ```bash
@@ -103,6 +105,8 @@ docker run --env-file .env -p 8000:8000 -v studio-finch-data:/data studio-finch
 
 Open `https://YOUR_DOMAIN/auth/google` and complete Google authorization. The health check is available at `/healthz`.
 
+For a secret-free first-run checklist, open `https://YOUR_DOMAIN/setup`. It shows whether Google OAuth, the channel connection, and the dedicated MCP token are ready, without ever showing their values.
+
 ### 4. Connect an MCP client
 
 Add a remote HTTP MCP server pointing at:
@@ -111,7 +115,7 @@ Add a remote HTTP MCP server pointing at:
 https://YOUR_DOMAIN/mcp
 ```
 
-Authenticate it with a dedicated bearer token. `MCP_QUERY_TOKEN` is an optional compatibility token for clients that cannot send a bearer header; never put it in a public URL or repository.
+Authenticate it with `MCP_TOKEN`, a dedicated bearer token that cannot access the administrative REST endpoints. `MCP_QUERY_TOKEN` is retained only as a temporary compatibility path for existing Hermes installations; never put either token in a public URL or repository.
 
 For Codex, remote MCP servers can be added through the Codex CLI or its shared configuration. See the [Codex MCP documentation](https://developers.openai.com/learn/docs-mcp) for the current configuration flow.
 
@@ -123,8 +127,9 @@ For Codex, remote MCP servers can be added through the Codex CLI or its shared c
 | `GOOGLE_CLIENT_SECRET` | Yes | OAuth client secret. |
 | `PUBLIC_BASE_URL` | Yes | Public HTTPS URL of this service. |
 | `TOKEN_ENCRYPTION_KEY` | Yes | Fernet key used to encrypt Google tokens at rest. |
-| `APP_ADMIN_TOKEN` | Yes | Private bearer token for the REST API and MCP server. |
-| `MCP_QUERY_TOKEN` | No | Separate revocable token for compatibility clients that cannot send bearer headers. |
+| `APP_ADMIN_TOKEN` | Yes | Private bearer token for administrative REST endpoints only. |
+| `MCP_TOKEN` | Yes | Dedicated, read-only bearer token for MCP clients. |
+| `MCP_QUERY_TOKEN` | No | Legacy compatibility token for existing Hermes installations; new installs should use `MCP_TOKEN`. |
 | `TOKEN_DB_PATH` | No | SQLite path; defaults to `/data/tokens.db`. |
 | `PORT` | No | Server port; defaults to `8000`. |
 
@@ -136,6 +141,15 @@ For Codex, remote MCP servers can be added through the Codex CLI or its shared c
 4. Set `PUBLIC_BASE_URL` to the deployed HTTPS domain.
 5. Add `https://YOUR_DOMAIN/oauth/google/callback` to your Google OAuth client's authorized redirect URIs.
 6. Deploy, then visit `/auth/google` once to connect the Google account.
+7. Open `/setup` to confirm the installation is ready without exposing any secrets.
+
+## Running the tests
+
+The authentication, OAuth-state, and setup-screen checks use Python's built-in test runner:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## Privacy and security
 

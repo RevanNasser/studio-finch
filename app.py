@@ -1,8 +1,9 @@
 import json, os, secrets, sqlite3
 from contextlib import closing
+from html import escape
 from urllib.parse import parse_qs
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from cryptography.fernet import Fernet
 from fastmcp import FastMCP
 from fastmcp.server.auth import AccessToken, TokenVerifier
@@ -19,21 +20,33 @@ DB = os.getenv("TOKEN_DB_PATH", "/data/tokens.db")
 BASE = os.environ["PUBLIC_BASE_URL"].rstrip("/")
 FERNET = Fernet(os.environ["TOKEN_ENCRYPTION_KEY"].encode())
 ADMIN = os.environ["APP_ADMIN_TOKEN"]
-MCP_QUERY_TOKEN = os.getenv("MCP_QUERY_TOKEN")
+MCP_TOKEN = os.getenv("MCP_TOKEN")
+# Kept temporarily so existing deployments using the first Hermes workaround
+# remain online while they migrate to MCP_TOKEN.
+LEGACY_MCP_QUERY_TOKEN = os.getenv("MCP_QUERY_TOKEN")
 CLIENT = {"web": {"client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"], "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token", "redirect_uris": [f"{BASE}/oauth/google/callback"]}}
+
+
+def valid_mcp_token(token: str) -> bool:
+    """Return whether a token is allowed to use the read-only MCP service."""
+    configured_tokens = (MCP_TOKEN, LEGACY_MCP_QUERY_TOKEN)
+    return any(
+        configured is not None and secrets.compare_digest(token, configured)
+        for configured in configured_tokens
+    )
+
+
 class AppTokenVerifier(TokenVerifier):
     """Authenticate MCP clients with a private read-only access token."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        valid_admin_token = secrets.compare_digest(token, ADMIN)
-        valid_mcp_token = MCP_QUERY_TOKEN is not None and secrets.compare_digest(token, MCP_QUERY_TOKEN)
-        if not (valid_admin_token or valid_mcp_token):
+        if not valid_mcp_token(token):
             return None
         return AccessToken(
             token=token,
-            client_id="hermes",
+            client_id="studio-finch",
             scopes=["youtube.read"],
-            subject="hermes-agent",
+            subject="mcp-client",
         )
 
 
@@ -110,6 +123,11 @@ def creds():
     if not row: raise HTTPException(401, "Connect Google first at /auth/google")
     return Credentials.from_authorized_user_info(json.loads(FERNET.decrypt(row[0])))
 
+
+def google_is_connected() -> bool:
+    with closing(sqlite3.connect(DB)) as c:
+        return c.execute("SELECT 1 FROM token WHERE id=1").fetchone() is not None
+
 def require(request: Request):
     if request.headers.get("authorization") != f"Bearer {ADMIN}": raise HTTPException(401, "Unauthorized")
 
@@ -118,6 +136,33 @@ def startup(): init_db()
 
 @app.get("/healthz")
 def health(): return {"ok": True, "mode": "read-only"}
+
+
+@app.get("/setup", response_class=HTMLResponse)
+def setup() -> HTMLResponse:
+    """Show a public, secret-free checklist for a first-time installation."""
+    init_db()
+    checks = [
+        ("Public URL", bool(BASE), "Set PUBLIC_BASE_URL to this deployment's HTTPS address."),
+        ("Google OAuth credentials", bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")), "Create a Google OAuth web client and add the callback URL below."),
+        ("Google account", google_is_connected(), "Connect the channel owner account after deployment."),
+        ("Dedicated MCP token", bool(MCP_TOKEN or LEGACY_MCP_QUERY_TOKEN), "Set MCP_TOKEN before connecting Hermes, Codex, or another MCP client."),
+    ]
+    items = "".join(
+        f'<li class="{"ready" if ready else "todo"}"><strong>{escape(label)}</strong><span>{"Ready" if ready else escape(next_step)}</span></li>'
+        for label, ready, next_step in checks
+    )
+    callback_url = escape(f"{BASE}/oauth/google/callback")
+    connect_link = escape(f"{BASE}/auth/google")
+    return HTMLResponse(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Finch setup</title><style>
+body{{margin:0;background:#07162f;color:#eef6ff;font:16px system-ui,sans-serif}}main{{max-width:760px;margin:48px auto;padding:0 24px}}h1{{font-size:42px;margin-bottom:8px}}p{{color:#cbd5e1;line-height:1.6}}ul{{padding:0;list-style:none}}li{{background:#101e45;border:1px solid #294276;border-radius:14px;margin:12px 0;padding:18px;display:flex;justify-content:space-between;gap:24px}}li span{{color:#cbd5e1;text-align:right}}.ready strong{{color:#86efac}}.todo strong{{color:#fbbf24}}code{{display:block;background:#111c3e;padding:13px;border-radius:9px;color:#bfdbfe;overflow-wrap:anywhere}}a{{display:inline-block;background:#2563eb;color:white;text-decoration:none;border-radius:9px;padding:12px 16px;font-weight:700}}</style></head>
+<body><main><p>STUDIO FINCH · FIRST-RUN CHECKLIST</p><h1>Get your creator assistant ready</h1>
+<p>This page never displays secrets. It only shows whether the service is configured and whether a Google account is connected.</p>
+<ul>{items}</ul><h2>Your Google OAuth callback URL</h2><code>{callback_url}</code>
+<p>After your OAuth client is configured, connect the Google account that owns the channel.</p><a href="{connect_link}">Connect Google account</a>
+<h2>Connect your MCP client</h2><p>Add <code>{escape(f"{BASE}/mcp")}</code> to your client and authenticate with <code>MCP_TOKEN</code>.</p></main></body></html>""")
 
 @app.get("/auth/google")
 def auth_google():
