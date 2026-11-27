@@ -30,6 +30,14 @@ Which metrics should I improve before I publish my next video?
 Check whether my Google account has an accessible AdSense account.
 ```
 
+## Example result
+
+<p align="center">
+  <img src="assets/example-weekly-report.svg" width="900" alt="Fictional Studio Finch weekly creator report" />
+</p>
+
+*This is a fictional demo report. Studio Finch only shows data from the Google account that its owner explicitly connects.*
+
 ## Included MCP tools
 
 | Tool | Description |
