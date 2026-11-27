@@ -1,10 +1,21 @@
 # Studio Finch
 
-<p align="center">
-  <img src="assets/studio-finch-pixel-mascot.png" width="280" alt="Finch, the Studio Finch creator assistant mascot" />
-</p>
-
-<p align="center"><strong>Your calm co-pilot for channel growth.</strong></p>
+<table>
+  <tr>
+    <td width="38%" align="center">
+      <img src="assets/studio-finch-pixel-mascot.png" width="235" alt="Finch, the Studio Finch creator assistant mascot" />
+    </td>
+    <td width="62%">
+      <h2>Your calm co-pilot for channel growth.</h2>
+      <p>Studio Finch turns your read-only YouTube and AdSense data into clear answers—right inside your MCP client.</p>
+      <ul>
+        <li>🔵 <strong>Spot the story</strong> in views, watch time, retention, and subscribers.</li>
+        <li>🟡 <strong>Compare performance</strong> across any two date ranges.</li>
+        <li>🔷 <strong>Stay in control</strong> with private, self-hosted, read-only access.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 Studio Finch is an open-source, self-hosted MCP server that lets an AI assistant answer questions about a creator's YouTube channel and Google AdSense account. It is intentionally **read-only**: it helps people understand their numbers without taking actions on their behalf.
 
