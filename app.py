@@ -22,7 +22,7 @@ ADMIN = os.environ["APP_ADMIN_TOKEN"]
 MCP_QUERY_TOKEN = os.getenv("MCP_QUERY_TOKEN")
 CLIENT = {"web": {"client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"], "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token", "redirect_uris": [f"{BASE}/oauth/google/callback"]}}
 class AppTokenVerifier(TokenVerifier):
-    """Authenticate Hermes with the same private bearer token as the REST API."""
+    """Authenticate MCP clients with a private read-only access token."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
         valid_admin_token = secrets.compare_digest(token, ADMIN)
@@ -59,9 +59,9 @@ class ApiKeyCompatibilityMiddleware:
 
 
 mcp = FastMCP(
-    "Hermes YouTube Agent",
+    "Studio Finch",
     instructions=(
-        "Read-only YouTube channel, analytics, and AdSense information. "
+        "Studio Finch provides read-only YouTube channel, analytics, and AdSense information. "
         "Never claim to publish, delete, reply, change monetization, or make payments."
     ),
     auth=AppTokenVerifier(required_scopes=["youtube.read"]),
@@ -70,7 +70,7 @@ mcp = FastMCP(
 )
 mcp_http_app = mcp.http_app(path="/", transport="streamable-http")
 app = FastAPI(
-    title="Hermes YouTube Agent",
+    title="Studio Finch",
     docs_url=None,
     redoc_url=None,
     lifespan=mcp_http_app.lifespan,

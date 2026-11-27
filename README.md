@@ -1,33 +1,151 @@
-# Hermes YouTube Agent
+# Studio Finch
 
-Small, self-hosted, read-only bridge for YouTube Analytics and AdSense. It runs on Coolify and exposes a protected MCP/HTTP service for Hermes.
+<p align="center">
+  <img src="assets/studio-finch-pixel-mascot.png" width="280" alt="Finch, the Studio Finch creator assistant mascot" />
+</p>
 
-## Safety defaults
+<p align="center"><strong>Your calm co-pilot for channel growth.</strong></p>
 
-- Only read-only Google scopes are requested.
-- OAuth tokens are encrypted at rest with `TOKEN_ENCRYPTION_KEY`.
-- No publishing, comment replies, deletion, monetization, or payment actions are implemented.
+Studio Finch is an open-source, self-hosted MCP server that lets an AI assistant answer questions about a creator's YouTube channel and Google AdSense account. It is intentionally **read-only**: it helps people understand their numbers without taking actions on their behalf.
 
-## Required environment variables
+> **Status:** early release. The core Google connection and read-only MCP tools work; the contributor experience is actively being improved.
 
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PUBLIC_BASE_URL`, `TOKEN_ENCRYPTION_KEY`, `APP_ADMIN_TOKEN`
+## What it can do
 
-Set `PUBLIC_BASE_URL` to `https://youtube-agent.apps.rifan.xyz` after Coolify assigns the domain. Generate the encryption key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+- Summarize the authenticated YouTube channel and lifetime statistics.
+- Compare views, watch time, average view duration, and subscribers across any date range.
+- Check which AdSense accounts the connected Google account can access.
+- Work from Hermes, Codex, or another MCP-compatible client.
 
-## Routes
+## What it will never do
 
-- `GET /healthz`
-- `GET /auth/google` — starts the Google consent flow
-- `GET /oauth/google/callback` — OAuth callback (register this exact URL in Google Cloud)
-- `GET /api/youtube/summary` — protected by `Authorization: Bearer <APP_ADMIN_TOKEN>`
-- `GET /api/adsense/accounts` — protected by the same token
-- `POST /mcp` — Streamable HTTP MCP endpoint; authenticate using the same bearer token and the `youtube.read` scope.
+Studio Finch does **not** upload or delete videos, publish posts, reply to comments, change monetization, alter AdSense settings, or initiate payments. The OAuth scopes and MCP tools are read-only by design.
 
-## Hermes setup
+## Example questions
 
-Add a server with transport **HTTP/SSE**, URL `https://<your-domain>/mcp`, and bearer-token authentication using the value of `APP_ADMIN_TOKEN`. The MCP tools are read-only:
+```text
+Give me a channel health report for the last 28 days.
+Compare this month with last month and explain the biggest changes.
+Which metrics should I improve before I publish my next video?
+Check whether my Google account has an accessible AdSense account.
+```
 
-- `get_channel_summary`
-- `get_channel_analytics`
-- `get_adsense_accounts`
+## Included MCP tools
+
+| Tool | Description |
+| --- | --- |
+| `get_channel_summary` | Channel name and lifetime statistics. |
+| `get_channel_analytics(start_date, end_date)` | Views, watch time, average view duration, and subscribers gained. |
+| `get_adsense_accounts` | Accessible Google AdSense accounts. |
+
+## Architecture
+
+```text
+MCP client (Hermes, Codex, etc.)
+              |
+              v
+       Studio Finch MCP server
+              |
+              v
+ Google OAuth + encrypted local token store
+              |
+              v
+YouTube Data API / YouTube Analytics API / AdSense Management API
+```
+
+Tokens are encrypted at rest using `TOKEN_ENCRYPTION_KEY`. Keep the service private, use a dedicated MCP token, and never put a token in a public URL, screenshot, issue, or README.
+
+## Quick start
+
+### 1. Create a Google OAuth client
+
+Create a free Google Cloud project and enable these APIs:
+
+- YouTube Data API v3
+- YouTube Analytics API
+- AdSense Management API
+
+Create an OAuth client for a web application. Add this exact redirect URL:
+
+```text
+https://YOUR_DOMAIN/oauth/google/callback
+```
+
+While your OAuth consent screen is in testing, add the Google account that owns the channel as a test user. A billing account is not required for the normal read-only API use covered by this project.
+
+### 2. Configure the service
+
+```bash
+cp .env.example .env
+```
+
+Fill in the values in `.env`. Generate secrets locally:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+### 3. Run with Docker
+
+```bash
+docker build -t studio-finch .
+docker run --env-file .env -p 8000:8000 -v studio-finch-data:/data studio-finch
+```
+
+Open `https://YOUR_DOMAIN/auth/google` and complete Google authorization. The health check is available at `/healthz`.
+
+### 4. Connect an MCP client
+
+Add a remote HTTP MCP server pointing at:
+
+```text
+https://YOUR_DOMAIN/mcp
+```
+
+Authenticate it with a dedicated bearer token. `MCP_QUERY_TOKEN` is an optional compatibility token for clients that cannot send a bearer header; never put it in a public URL or repository.
+
+For Codex, remote MCP servers can be added through the Codex CLI or its shared configuration. See the [Codex MCP documentation](https://developers.openai.com/learn/docs-mcp) for the current configuration flow.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID` | Yes | OAuth client ID. |
+| `GOOGLE_CLIENT_SECRET` | Yes | OAuth client secret. |
+| `PUBLIC_BASE_URL` | Yes | Public HTTPS URL of this service. |
+| `TOKEN_ENCRYPTION_KEY` | Yes | Fernet key used to encrypt Google tokens at rest. |
+| `APP_ADMIN_TOKEN` | Yes | Private bearer token for the REST API and MCP server. |
+| `MCP_QUERY_TOKEN` | No | Separate revocable token for compatibility clients that cannot send bearer headers. |
+| `TOKEN_DB_PATH` | No | SQLite path; defaults to `/data/tokens.db`. |
+| `PORT` | No | Server port; defaults to `8000`. |
+
+## Deploying on Coolify
+
+1. Create an application from this repository.
+2. Give it a persistent volume mounted at `/data`.
+3. Add the required environment variables as secrets.
+4. Set `PUBLIC_BASE_URL` to the deployed HTTPS domain.
+5. Add `https://YOUR_DOMAIN/oauth/google/callback` to your Google OAuth client's authorized redirect URIs.
+6. Deploy, then visit `/auth/google` once to connect the Google account.
+
+## Privacy and security
+
+- Google permissions are limited to `youtube.readonly`, `yt-analytics.readonly`, and `adsense.readonly`.
+- OAuth tokens are encrypted before being written to the local SQLite database.
+- Keep `.env`, database files, deployment secrets, and MCP tokens out of Git.
+- Treat MCP output as sensitive creator data. Only connect clients and models you trust.
+- Rotate any token immediately if it is exposed.
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the public plan, including better setup ergonomics, scheduled reporting, video-level insights, and multi-channel support.
+
+## Contributing
+
+Contributions are welcome. Please open an issue before proposing a large feature and keep every new capability read-only unless the project maintainers explicitly agree otherwise.
+
+## License
+
+Studio Finch is released under the [MIT License](LICENSE).
 
