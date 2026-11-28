@@ -36,6 +36,14 @@ Check whether my Google account has an accessible AdSense account.
 
 *This is a fictional demo report. Studio Finch only shows data from the Google account that its owner explicitly connects.*
 
+## Example MCP conversation
+
+<p align="center">
+  <img src="assets/example-hermes-conversation.png" width="1100" alt="An anonymized Studio Finch channel-health conversation in an MCP client, with callouts for plain-language questions, connected YouTube Analytics, explanations, and next steps." />
+</p>
+
+*This is a fictional, anonymized product example. It illustrates the read-only channel-health workflow; use only data from a Google account you explicitly connect.*
+
 ## Included MCP tools
 
 | Tool | Description |
