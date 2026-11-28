@@ -1,0 +1,8 @@
+# Python bytecode and cache directories
+__pycache__/
+*.py[cod]
+
+# Local environment configuration
+.env
+.venv/
+venv/
