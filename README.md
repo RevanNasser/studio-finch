@@ -19,23 +19,6 @@ Studio Finch is an open-source, self-hosted MCP server that lets an AI assistant
 
 Studio Finch does **not** upload or delete videos, publish posts, reply to comments, change monetization, alter AdSense settings, or initiate payments. The OAuth scopes and MCP tools are read-only by design.
 
-## Example questions
-
-```text
-Give me a channel health report for the last 28 days.
-Compare this month with last month and explain the biggest changes.
-Which metrics should I improve before I publish my next video?
-Check whether my Google account has an accessible AdSense account.
-```
-
-## Example result
-
-<p align="center">
-  <img src="assets/example-weekly-report.svg" width="900" alt="Fictional Studio Finch weekly creator report" />
-</p>
-
-*This is a fictional demo report. Studio Finch only shows data from the Google account that its owner explicitly connects.*
-
 ## Example MCP conversation
 
 <p align="center">
