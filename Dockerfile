@@ -4,6 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY assets ./assets
 RUN mkdir -p /data
 ENV PORT=8000 TOKEN_DB_PATH=/data/tokens.db
 EXPOSE 8000
