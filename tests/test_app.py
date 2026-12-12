@@ -76,8 +76,9 @@ class StudioFinchSecurityTests(unittest.TestCase):
         response = studio_finch.setup()
         html = response.body.decode()
 
-        self.assertIn("Get your creator assistant ready", html)
-        self.assertIn("Dedicated MCP token", html)
+        self.assertIn("Your channel data, ready for better questions.", html)
+        self.assertIn("MCP token", html)
+        self.assertIn("MCP_TOKEN", html)
         self.assertNotIn("mcp-token", html)
         self.assertNotIn("admin-token", html)
 
